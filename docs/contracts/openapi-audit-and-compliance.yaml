@@ -1,0 +1,626 @@
+openapi: 3.1.0
+info:
+  title: AccessAudit AuditAndCompliance API
+  version: 1.0.0
+  description: >-
+    AuditAndCompliance [U] publishes this Contract-First OpenAPI 3.1 HTTP API
+    (Open Host Service + Published Language on the AccessAudit Context Map) for
+    ProjectManagement [D]. ProjectManagement submits captured AuditScope DOM
+    snapshots after ExtractDom() and retrieves ComplianceReport and AuditScore
+    results to populate the InteractiveIssueDashboard. No shared domain
+    assemblies or cross-schema SQL access are permitted.
+servers:
+  - url: http://localhost:5242
+    description: Local development server (AccessAudit.AuditAndCompliance.Presentation launchSettings.json)
+  - url: http://accessaudit-audit-and-compliance:8080
+    description: Internal Docker Compose network address
+tags:
+  - name: Compliance
+    description: WCAG 2.0/2.1/2.2 DOM compliance evaluation and report lifecycle
+paths:
+  /api/v1/compliance-evaluations:
+    post:
+      operationId: evaluateAuditScope
+      summary: Evaluate a captured AuditScope against WCAG compliance rules
+      description: >-
+        Runs the applicable IWcagScoringPolicy Strategy for the requested
+        WcagVersion against the captured non-empty DOM snapshot from
+        ProjectManagement and creates a ComplianceReport aggregate. Callers
+        must supply a unique UUID Idempotency-Key. Replaying the same key with
+        an identical payload returns the stored ComplianceEvaluationResult
+        without creating a duplicate report; reusing the key with a different
+        payload returns 409 Conflict.
+      tags:
+        - Compliance
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EvaluateAuditScopeRequest'
+            examples:
+              wcag22Evaluation:
+                summary: Standard WCAG 2.2 DOM evaluation request
+                value:
+                  projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                  auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                  websiteUrl: https://ready.example.com
+                  wcagVersion: '2.2'
+                  domSnapshot: '<html lang="pl"><body><h1>AccessAudit Demo</h1><img src="hero.png" alt="Hero banner" /></body></html>'
+                  screenshotReferences:
+                    - demo/home.png
+                    - demo/details.png
+                  remediationNote: null
+      responses:
+        '201':
+          description: Compliance evaluation created and scored (or queued for AI remediation enrichment)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceEvaluationResult'
+              examples:
+                completedEvaluation:
+                  summary: Completed WCAG 2.2 evaluation result
+                  value:
+                    complianceReportId: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                    wcagVersion: '2.2'
+                    status: Completed
+                    auditScore: 92
+                    aiRemediationSummary: 'Add explicit focus-visible styles to secondary navigation links.'
+                    failureReason: null
+                    evaluatedAtUtc: '2026-12-06T21:15:30Z'
+        '400':
+          description: Malformed JSON payload, invalid UUID, missing Idempotency-Key, or invalid WebsiteUrl format
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                invalidWebsiteUrl:
+                  value:
+                    type: https://accessaudit.local/errors/project.invalid_website_url
+                    title: Invalid request payload or WebsiteUrl format
+                    status: 400
+                    detail: Website URL must be an absolute HTTP or HTTPS address with a host.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: project.invalid_website_url
+        '404':
+          description: Referenced project or audit scope snapshot is unknown to the compliance context
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                scopeNotFound:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.scope_not_found
+                    title: Referenced project or audit scope not found
+                    status: 404
+                    detail: AuditScope '9cf56a07-082f-43d5-a153-4a49fa6509a7' could not be resolved.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: compliance.scope_not_found
+        '409':
+          description: Idempotency-Key conflict (different payload) or concurrent evaluation already in progress
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                idempotencyConflict:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.idempotency_conflict
+                    title: Idempotency key conflict
+                    status: 409
+                    detail: The provided Idempotency-Key was already used with a different request payload.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: compliance.idempotency_conflict
+        '422':
+          description: Domain invariant violation (e.g., unsupported WCAG version, empty DOM, or out-of-range score)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                unsupportedWcagVersion:
+                  value:
+                    type: https://accessaudit.local/errors/audit.unsupported_wcag_version
+                    title: Business rule violation
+                    status: 422
+                    detail: Supported WCAG versions are 2.0, 2.1 and 2.2.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: audit.unsupported_wcag_version
+        '503':
+          description: Compliance scoring service or downstream AI remediation provider temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                serviceUnavailable:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.service_unavailable
+                    title: Compliance engine temporarily unavailable
+                    status: 503
+                    detail: Scoring worker or AI provider timed out; retry with the same Idempotency-Key.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: compliance.service_unavailable
+  /api/v1/compliance-reports/{complianceReportId}:
+    get:
+      operationId: getComplianceReport
+      summary: Retrieve a ComplianceReport and its AuditScore by identifier
+      description: >-
+        Read-only endpoint consumed by ProjectManagement to enrich the
+        InteractiveIssueDashboardDto with compliance status, AuditScore
+        (0-100), and AI remediation summary. Consumers must treat Pending or
+        unknown statuses as non-terminal and never mark a Project as
+        AuditCompleted until status is Completed.
+      tags:
+        - Compliance
+      parameters:
+        - $ref: '#/components/parameters/ComplianceReportIdPath'
+      responses:
+        '200':
+          description: Compliance report retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReportDto'
+              examples:
+                completedReport:
+                  summary: Completed compliance report with WCAG 2.2 score
+                  value:
+                    complianceReportId: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                    websiteUrl: https://ready.example.com
+                    wcagVersion: '2.2'
+                    status: Completed
+                    auditScore: 92
+                    violationCount: 2
+                    aiRemediationSummary: 'Add explicit focus-visible styles to secondary navigation links.'
+                    failureReason: null
+                    updatedAtUtc: '2026-12-06T21:15:30Z'
+        '400':
+          description: Invalid complianceReportId UUID format
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                invalidReportId:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.invalid_report_id
+                    title: Invalid compliance report identifier
+                    status: 400
+                    detail: Path parameter complianceReportId must be a valid UUID.
+                    instance: /api/v1/compliance-reports/not-a-uuid
+                    errorCode: compliance.invalid_report_id
+        '404':
+          description: ComplianceReport was not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                reportNotFound:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.report_not_found
+                    title: Compliance report not found
+                    status: 404
+                    detail: ComplianceReport 'd4e5f6a7-8901-4bcd-8ef0-123456789abc' was not found.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    errorCode: compliance.report_not_found
+        '409':
+          description: Compliance report is undergoing concurrent reconciliation; retry read shortly
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                reconciliationInProgress:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.reconciliation_pending
+                    title: Compliance report state is being reconciled
+                    status: 409
+                    detail: Report scoring is finalizing; retry GET shortly.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    errorCode: compliance.reconciliation_pending
+        '422':
+          description: Compliance report cannot be served under current policy constraints
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                reportArchived:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.report_policy_restricted
+                    title: Report cannot be queried under active compliance policy
+                    status: 422
+                    detail: Report is quarantined due to corrupted DOM snapshot metadata.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    errorCode: compliance.report_policy_restricted
+        '503':
+          description: AuditAndCompliance storage or read store temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                readStoreUnavailable:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.service_unavailable
+                    title: Compliance service temporarily unavailable
+                    status: 503
+                    detail: Unable to read compliance report store; retry later.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    errorCode: compliance.service_unavailable
+  /api/v1/compliance-reports/{complianceReportId}/re-evaluations:
+    post:
+      operationId: reevaluateComplianceReport
+      summary: Re-evaluate an existing ComplianceReport under a target WCAG version
+      description: >-
+        Applies an upgraded or alternate IWcagScoringPolicy (e.g., upgrading
+        from WCAG 2.1 to 2.2 via WcagVersion.UpgradeToLatest()) against the
+        persisted DOM snapshot of an existing ComplianceReport. Requires a
+        unique UUID Idempotency-Key so retries never execute duplicate
+        re-evaluations.
+      tags:
+        - Compliance
+      parameters:
+        - $ref: '#/components/parameters/ComplianceReportIdPath'
+        - $ref: '#/components/parameters/IdempotencyKeyHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReevaluateComplianceReportRequest'
+            examples:
+              upgradeToWcag22:
+                summary: Re-evaluate existing report against WCAG 2.2
+                value:
+                  targetWcagVersion: '2.2'
+                  reason: 'Upgraded project audit perimeter to latest WCAG 2.2 standard'
+                  remediationNote: null
+      responses:
+        '200':
+          description: Compliance report re-evaluated under the requested WCAG version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReportDto'
+              examples:
+                reevaluatedReport:
+                  summary: Re-evaluated compliance report
+                  value:
+                    complianceReportId: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                    websiteUrl: https://ready.example.com
+                    wcagVersion: '2.2'
+                    status: Completed
+                    auditScore: 88
+                    violationCount: 3
+                    aiRemediationSummary: 'Increase interactive target size to at least 24x24 CSS pixels (WCAG 2.2 SC 2.5.8).'
+                    failureReason: null
+                    updatedAtUtc: '2026-12-06T21:20:05Z'
+        '400':
+          description: Invalid complianceReportId, missing Idempotency-Key, or malformed request payload
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                invalidReevaluationRequest:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.invalid_request
+                    title: Invalid re-evaluation request
+                    status: 400
+                    detail: Missing or invalid Idempotency-Key header or unknown request property.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: compliance.invalid_request
+        '404':
+          description: Target ComplianceReport was not found
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                reportNotFound:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.report_not_found
+                    title: Compliance report not found
+                    status: 404
+                    detail: ComplianceReport 'd4e5f6a7-8901-4bcd-8ef0-123456789abc' was not found.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: compliance.report_not_found
+        '409':
+          description: Idempotency-Key conflict or report is already being re-evaluated
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                reevaluationConflict:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.idempotency_conflict
+                    title: Re-evaluation conflict
+                    status: 409
+                    detail: Idempotency-Key was reused with a different targetWcagVersion or reason.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: compliance.idempotency_conflict
+        '422':
+          description: Business rule violation (unsupported WCAG version or report in invalid state)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                unsupportedTargetVersion:
+                  value:
+                    type: https://accessaudit.local/errors/audit.unsupported_wcag_version
+                    title: Unsupported WCAG version
+                    status: 422
+                    detail: Supported WCAG versions are 2.0, 2.1 and 2.2.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: audit.unsupported_wcag_version
+        '503':
+          description: Scoring engine or AI provider temporarily unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                scoringUnavailable:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.service_unavailable
+                    title: Compliance engine temporarily unavailable
+                    status: 503
+                    detail: Temporary failure during WCAG re-evaluation; retry safely with the same Idempotency-Key.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: compliance.service_unavailable
+components:
+  parameters:
+    IdempotencyKeyHeader:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: >-
+        Consumer-generated UUID uniquely identifying a single POST operation.
+        AuditAndCompliance atomically persists the key with a canonical hash of
+        the request payload for at least 24 hours. Identical retries replay the
+        stored terminal response; mismatched payloads return 409 Conflict.
+        Transient 503 responses are not stored as terminal outcomes.
+      schema:
+        type: string
+        format: uuid
+      example: c1d2e3f4-1234-4abc-8def-123456789abc
+    ComplianceReportIdPath:
+      name: complianceReportId
+      in: path
+      required: true
+      description: Strongly typed ComplianceReportId UUID assigned by AuditAndCompliance.
+      schema:
+        type: string
+        format: uuid
+      example: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+  schemas:
+    WcagVersion:
+      type: string
+      description: Supported WCAG compliance standards enforced by the Lab 2 WcagVersion Value Object.
+      enum:
+        - '2.0'
+        - '2.1'
+        - '2.2'
+    ComplianceEvaluationStatus:
+      type: string
+      description: Lifecycle status of a compliance report inside AuditAndCompliance.
+      enum:
+        - Pending
+        - Completed
+        - Failed
+    EvaluateAuditScopeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - projectId
+        - auditScopeId
+        - websiteUrl
+        - wcagVersion
+        - domSnapshot
+        - screenshotReferences
+      properties:
+        projectId:
+          type: string
+          format: uuid
+          description: ProjectId from ProjectManagement (non-empty UUID).
+        auditScopeId:
+          type: string
+          format: uuid
+          description: AuditScopeId identifying the captured DOM snapshot.
+        websiteUrl:
+          type: string
+          pattern: '^https?://[^\s/$.?#][^\s]*$'
+          minLength: 10
+          maxLength: 2048
+          description: Validated absolute HTTP/HTTPS address (Lab 2 WebsiteUrl VO constraint).
+        wcagVersion:
+          $ref: '#/components/schemas/WcagVersion'
+        domSnapshot:
+          type: string
+          minLength: 1
+          maxLength: 5000000
+          description: Non-empty captured HTML DOM payload (Lab 2 EmptyDomException invariant).
+        screenshotReferences:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            minLength: 1
+            maxLength: 512
+          description: Immutable list of captured screenshot references associated with the AuditScope.
+        remediationNote:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          description: Optional context note provided by the developer for AI remediation guidance.
+    ReevaluateComplianceReportRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - targetWcagVersion
+        - reason
+      properties:
+        targetWcagVersion:
+          $ref: '#/components/schemas/WcagVersion'
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+          description: Business or audit reason explaining why the report is being re-evaluated.
+        remediationNote:
+          type:
+            - string
+            - 'null'
+          maxLength: 500
+          description: Optional developer hint for updated AI remediation output.
+    ComplianceEvaluationResult:
+      type: object
+      required:
+        - complianceReportId
+        - projectId
+        - auditScopeId
+        - wcagVersion
+        - status
+        - auditScore
+        - aiRemediationSummary
+        - failureReason
+        - evaluatedAtUtc
+      properties:
+        complianceReportId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        auditScopeId:
+          type: string
+          format: uuid
+        wcagVersion:
+          $ref: '#/components/schemas/WcagVersion'
+        status:
+          $ref: '#/components/schemas/ComplianceEvaluationStatus'
+        auditScore:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 100
+          description: Bounded WCAG accessibility score 0-100 (Lab 2 AuditScore VO constraint); null while Pending or Failed.
+        aiRemediationSummary:
+          type:
+            - string
+            - 'null'
+          maxLength: 4000
+          description: Optional AI-generated remediation summary; null if unavailable or Pending.
+        failureReason:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+          description: Diagnostic domain failure explanation when status is Failed; null otherwise.
+        evaluatedAtUtc:
+          type: string
+          format: date-time
+    ComplianceReportDto:
+      type: object
+      required:
+        - complianceReportId
+        - projectId
+        - auditScopeId
+        - websiteUrl
+        - wcagVersion
+        - status
+        - auditScore
+        - violationCount
+        - aiRemediationSummary
+        - failureReason
+        - updatedAtUtc
+      properties:
+        complianceReportId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        auditScopeId:
+          type: string
+          format: uuid
+        websiteUrl:
+          type: string
+          pattern: '^https?://[^\s/$.?#][^\s]*$'
+          maxLength: 2048
+        wcagVersion:
+          $ref: '#/components/schemas/WcagVersion'
+        status:
+          $ref: '#/components/schemas/ComplianceEvaluationStatus'
+        auditScore:
+          type:
+            - integer
+            - 'null'
+          minimum: 0
+          maximum: 100
+          description: Bounded WCAG compliance score (0-100) from the Lab 2 AuditScore Value Object.
+        violationCount:
+          type: integer
+          minimum: 0
+          description: Total number of detected WCAG violations in the evaluated DOM.
+        aiRemediationSummary:
+          type:
+            - string
+            - 'null'
+          maxLength: 4000
+        failureReason:
+          type:
+            - string
+            - 'null'
+          maxLength: 1000
+        updatedAtUtc:
+          type: string
+          format: date-time
+    ProblemDetails:
+      type: object
+      required:
+        - type
+        - title
+        - status
+        - errorCode
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type:
+            - string
+            - 'null'
+        instance:
+          type:
+            - string
+            - 'null'
+          format: uri-reference
+        errorCode:
+          type: string
+          pattern: '^(audit|compliance|project)\.[a-z_]+$'
+          description: Stable machine-readable AccessAudit domain error code.

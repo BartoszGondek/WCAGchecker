@@ -40,7 +40,7 @@ Content-Type: application/json
 }
 
 ### 7. Import already captured DOM and image references: expected 201; state becomes DomExtracted.
-POST {{host}}/api/projects/{{projectId}}/scopes
+POST {{host}}/api/projects/{{projectId}}/captures
 Content-Type: application/json
 
 {
@@ -49,7 +49,7 @@ Content-Type: application/json
 }
 
 ### 8. Reject empty DOM: expected 422, no extra scope saved.
-POST {{host}}/api/projects/{{projectId}}/scopes
+POST {{host}}/api/projects/{{projectId}}/captures
 Content-Type: application/json
 
 {
@@ -61,7 +61,7 @@ Content-Type: application/json
 POST {{host}}/api/projects/{{projectId}}/complete
 
 ### 10. Terminal state rejects another extraction: expected 422.
-POST {{host}}/api/projects/{{projectId}}/scopes
+POST {{host}}/api/projects/{{projectId}}/captures
 Content-Type: application/json
 
 {
