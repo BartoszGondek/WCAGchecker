@@ -1,14 +1,18 @@
 openapi: 3.1.0
 info:
   title: AccessAudit AuditAndCompliance API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
     AuditAndCompliance [U] publishes this Contract-First OpenAPI 3.1 HTTP API
     (Open Host Service + Published Language on the AccessAudit Context Map) for
     ProjectManagement [D]. ProjectManagement submits captured AuditScope DOM
     snapshots after ExtractDom() and retrieves ComplianceReport and AuditScore
-    results to populate the InteractiveIssueDashboard. No shared domain
-    assemblies or cross-schema SQL access are permitted.
+    results to populate the InteractiveIssueDashboard. Version 1.1.0 adds
+    backward-compatible cursor-paginated collection listing, full IETF RFC 9457
+    ProblemDetails fields (traceId, errors for 400, https://accessaudit.local/errors/{errorCode}),
+    explicit idempotency headers (Location, Idempotent-Replayed, Retry-After),
+    and 504 Gateway Timeout semantics aligned with Lab 5 and Lab 6. No shared
+    domain assemblies or cross-schema SQL access are permitted.
 servers:
   - url: http://localhost:5242
     description: Local development server (AccessAudit.AuditAndCompliance.Presentation launchSettings.json)
@@ -26,10 +30,13 @@ paths:
         Runs the applicable IWcagScoringPolicy Strategy for the requested
         WcagVersion against the captured non-empty DOM snapshot from
         ProjectManagement and creates a ComplianceReport aggregate. Callers
-        must supply a unique UUID Idempotency-Key. Replaying the same key with
-        an identical payload returns the stored ComplianceEvaluationResult
-        without creating a duplicate report; reusing the key with a different
-        payload returns 409 Conflict.
+        must supply a unique UUID Idempotency-Key generated once before any
+        Retry loop. Replaying the same key with an identical payload hash
+        returns the stored ComplianceEvaluationResult with Idempotent-Replayed:
+        true without invoking domain or AI logic again; a parallel in-flight
+        request returns 409 Conflict with Retry-After; reusing the key with a
+        different payload hash returns 422 Unprocessable Entity
+        (idempotency.payload_mismatch).
       tags:
         - Compliance
       parameters:
@@ -55,7 +62,12 @@ paths:
                   remediationNote: null
       responses:
         '201':
-          description: Compliance evaluation created and scored (or queued for AI remediation enrichment)
+          description: Compliance evaluation created and scored (or replayed from IdempotentRequests store)
+          headers:
+            Location:
+              $ref: '#/components/headers/LocationHeader'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayedHeader'
           content:
             application/json:
               schema:
@@ -74,22 +86,42 @@ paths:
                     failureReason: null
                     evaluatedAtUtc: '2026-12-06T21:15:30Z'
         '400':
-          description: Malformed JSON payload, invalid UUID, missing Idempotency-Key, or invalid WebsiteUrl format
+          description: OpenAPI input contract validation failure, malformed JSON, invalid UUID, missing Idempotency-Key, or invalid WebsiteUrl format (IsRetriable = No)
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
+                contractViolation:
+                  summary: OpenAPI 3.1 input contract validation error with errors dictionary
+                  value:
+                    type: https://accessaudit.local/errors/validation.contract_violation
+                    title: Input contract validation error
+                    status: 400
+                    detail: One or more request fields do not meet the constraints of the OpenAPI 3.1 specification.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: validation.contract_violation
+                    traceId: 00-8a1b2c3d4e5f60718293a4b5c6d7e8f9-1122334455667788-01
+                    errors:
+                      websiteUrl:
+                        - 'Website URL must be an absolute HTTP or HTTPS address matching ^https?://[^\s/$.?#][^\s]*$.'
+                      domSnapshot:
+                        - 'The domSnapshot field must have a minimum length of 1 non-whitespace character.'
                 invalidWebsiteUrl:
+                  summary: Lab 2 WebsiteUrl Value Object format violation
                   value:
                     type: https://accessaudit.local/errors/project.invalid_website_url
-                    title: Invalid request payload or WebsiteUrl format
+                    title: Invalid website URL format
                     status: 400
                     detail: Website URL must be an absolute HTTP or HTTPS address with a host.
                     instance: /api/v1/compliance-evaluations
                     errorCode: project.invalid_website_url
+                    traceId: 00-8a1b2c3d4e5f60718293a4b5c6d7e8f9-1122334455667789-01
+                    errors:
+                      websiteUrl:
+                        - 'Website URL must be an absolute HTTP or HTTPS address with a host.'
         '404':
-          description: Referenced project or audit scope snapshot is unknown to the compliance context
+          description: Referenced project or audit scope snapshot is unknown to the compliance context (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -98,43 +130,64 @@ paths:
                 scopeNotFound:
                   value:
                     type: https://accessaudit.local/errors/compliance.scope_not_found
-                    title: Referenced project or audit scope not found
+                    title: Audit scope not found
                     status: 404
                     detail: AuditScope '9cf56a07-082f-43d5-a153-4a49fa6509a7' could not be resolved.
                     instance: /api/v1/compliance-evaluations
                     errorCode: compliance.scope_not_found
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b1-01
         '409':
-          description: Idempotency-Key conflict (different payload) or concurrent evaluation already in progress
+          description: Parallel race — a request with the same Idempotency-Key is currently InProgress (IsRetriable = Conditional, retry after Retry-After with same Idempotency-Key)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
-                idempotencyConflict:
+                idempotencyInProgress:
+                  summary: Path 3 parallel race while initial request is still executing
                   value:
-                    type: https://accessaudit.local/errors/compliance.idempotency_conflict
-                    title: Idempotency key conflict
+                    type: https://accessaudit.local/errors/idempotency.request_in_progress
+                    title: Idempotent request already in progress
                     status: 409
-                    detail: The provided Idempotency-Key was already used with a different request payload.
+                    detail: A request with this Idempotency-Key is currently being processed; retry after the indicated interval.
                     instance: /api/v1/compliance-evaluations
-                    errorCode: compliance.idempotency_conflict
+                    errorCode: idempotency.request_in_progress
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b2-01
         '422':
-          description: Domain invariant violation (e.g., unsupported WCAG version, empty DOM, or out-of-range score)
+          description: Domain invariant violation (unsupported WCAG version, empty DOM, out-of-range score) or Idempotency-Key payload hash mismatch (IsRetriable = No)
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
                 unsupportedWcagVersion:
+                  summary: Lab 2 WcagVersion invariant violation
                   value:
                     type: https://accessaudit.local/errors/audit.unsupported_wcag_version
-                    title: Business rule violation
+                    title: Unsupported WCAG version
                     status: 422
-                    detail: Supported WCAG versions are 2.0, 2.1 and 2.2.
+                    detail: "Supported WCAG versions are 2.0, 2.1 and 2.2. Attempted version: '3.0'."
                     instance: /api/v1/compliance-evaluations
                     errorCode: audit.unsupported_wcag_version
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01
+                idempotencyPayloadMismatch:
+                  summary: Path 4 parameter swap — reused Idempotency-Key with different payload hash
+                  value:
+                    type: https://accessaudit.local/errors/idempotency.payload_mismatch
+                    title: Idempotency key payload mismatch
+                    status: 422
+                    detail: The Idempotency-Key was already used with a different request payload hash.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: idempotency.payload_mismatch
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b8-01
         '503':
-          description: Compliance scoring service or downstream AI remediation provider temporarily unavailable
+          description: Compliance scoring service or downstream AI remediation provider temporarily unavailable (IsRetriable = Yes, with same Idempotency-Key)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
@@ -145,9 +198,191 @@ paths:
                     type: https://accessaudit.local/errors/compliance.service_unavailable
                     title: Compliance engine temporarily unavailable
                     status: 503
-                    detail: Scoring worker or AI provider timed out; retry with the same Idempotency-Key.
+                    detail: Scoring worker or AI remediation provider is temporarily unavailable; retry safely with the same Idempotency-Key.
                     instance: /api/v1/compliance-evaluations
                     errorCode: compliance.service_unavailable
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b9-01
+        '504':
+          description: Upstream AI provider or scoring worker exceeded attempt timeout (IsRetriable = Yes, with same Idempotency-Key)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                upstreamTimeout:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.upstream_timeout
+                    title: Upstream compliance dependency timed out
+                    status: 504
+                    detail: Downstream scoring or AI provider exceeded the configured attempt timeout; retry with the same Idempotency-Key.
+                    instance: /api/v1/compliance-evaluations
+                    errorCode: compliance.upstream_timeout
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902ba-01
+  /api/v1/compliance-reports:
+    get:
+      operationId: listComplianceReports
+      summary: List ComplianceReports using Keyset/Cursor pagination
+      description: >-
+        Safe, naturally idempotent collection read endpoint returning
+        ComplianceReportDto pages ordered by (updatedAtUtc, complianceReportId)
+        or (auditScore, complianceReportId). Uses opaque Base64URL cursor
+        pagination with maxPageSize = 100 to guarantee predictable O(log N)
+        latency under FF-07.
+      tags:
+        - Compliance
+      parameters:
+        - name: cursor
+          in: query
+          required: false
+          description: Opaque Base64URL keyset pagination cursor returned as nextCursor by the previous page.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 512
+        - name: pageSize
+          in: query
+          required: false
+          description: Number of items per page (default 20, maximum 100).
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: projectId
+          in: query
+          required: false
+          description: Optional filter by ProjectManagement ProjectId UUID.
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          description: Optional filter by ComplianceEvaluationStatus.
+          schema:
+            $ref: '#/components/schemas/ComplianceEvaluationStatus'
+        - name: wcagVersion
+          in: query
+          required: false
+          description: Optional filter by Lab 2 WcagVersion value.
+          schema:
+            $ref: '#/components/schemas/WcagVersion'
+        - name: minScore
+          in: query
+          required: false
+          description: Optional inclusive lower bound for AuditScore (0-100).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+        - name: maxScore
+          in: query
+          required: false
+          description: Optional inclusive upper bound for AuditScore (0-100).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100
+        - name: sortBy
+          in: query
+          required: false
+          description: Sort field (paired with deterministic complianceReportId tie-breaker).
+          schema:
+            type: string
+            enum:
+              - updatedAtUtc
+              - auditScore
+            default: updatedAtUtc
+        - name: sortOrder
+          in: query
+          required: false
+          description: Sort direction.
+          schema:
+            type: string
+            enum:
+              - asc
+              - desc
+            default: desc
+      responses:
+        '200':
+          description: Cursor-paginated list of compliance reports
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReportPageDto'
+              examples:
+                firstPage:
+                  summary: Paginated compliance report listing
+                  value:
+                    items:
+                      - complianceReportId: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                        projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                        auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                        websiteUrl: https://ready.example.com
+                        wcagVersion: '2.2'
+                        status: Completed
+                        auditScore: 92
+                        violationCount: 2
+                        aiRemediationSummary: 'Add explicit focus-visible styles to secondary navigation links.'
+                        failureReason: null
+                        updatedAtUtc: '2026-12-06T21:15:30Z'
+                    pageSize: 20
+                    hasNextPage: true
+                    nextCursor: eyJ1cGRhdGVkQXRZdGMiOiIyMDI2LTEyLTA2VDIxOjE1OjMwWiIsImlkIjoiZDRlNWY2YTctODkwMS00YmNkLThlZjAtMTIzNDU2Nzg5YWJjIn0
+        '400':
+          description: Invalid pagination, filter, or sort parameter (e.g., pageSize > 100 or malformed cursor) (IsRetriable = No)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                invalidPageSize:
+                  value:
+                    type: https://accessaudit.local/errors/validation.contract_violation
+                    title: Input contract validation error
+                    status: 400
+                    detail: Query parameter pageSize must be between 1 and 100.
+                    instance: /api/v1/compliance-reports
+                    errorCode: validation.contract_violation
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902bb-01
+                    errors:
+                      pageSize:
+                        - 'The value must be less than or equal to 100.'
+        '503':
+          description: AuditAndCompliance read store temporarily unavailable (IsRetriable = Yes)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                readStoreUnavailable:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.service_unavailable
+                    title: Compliance engine temporarily unavailable
+                    status: 503
+                    detail: Unable to read compliance report store; retry later.
+                    instance: /api/v1/compliance-reports
+                    errorCode: compliance.service_unavailable
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902bc-01
+        '504':
+          description: Read store query timed out (IsRetriable = Yes)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                readTimeout:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.upstream_timeout
+                    title: Upstream compliance dependency timed out
+                    status: 504
+                    detail: Compliance report listing timed out; retry safely.
+                    instance: /api/v1/compliance-reports
+                    errorCode: compliance.upstream_timeout
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902bd-01
   /api/v1/compliance-reports/{complianceReportId}:
     get:
       operationId: getComplianceReport
@@ -185,7 +420,7 @@ paths:
                     failureReason: null
                     updatedAtUtc: '2026-12-06T21:15:30Z'
         '400':
-          description: Invalid complianceReportId UUID format
+          description: Invalid complianceReportId UUID format (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -199,8 +434,12 @@ paths:
                     detail: Path parameter complianceReportId must be a valid UUID.
                     instance: /api/v1/compliance-reports/not-a-uuid
                     errorCode: compliance.invalid_report_id
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c1-01
+                    errors:
+                      complianceReportId:
+                        - 'Path parameter complianceReportId must be a valid UUID.'
         '404':
-          description: ComplianceReport was not found
+          description: ComplianceReport was not found (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -214,8 +453,12 @@ paths:
                     detail: ComplianceReport 'd4e5f6a7-8901-4bcd-8ef0-123456789abc' was not found.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
                     errorCode: compliance.report_not_found
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c2-01
         '409':
-          description: Compliance report is undergoing concurrent reconciliation; retry read shortly
+          description: Compliance report is undergoing concurrent reconciliation; retry read after Retry-After (IsRetriable = Conditional)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
@@ -226,11 +469,12 @@ paths:
                     type: https://accessaudit.local/errors/compliance.reconciliation_pending
                     title: Compliance report state is being reconciled
                     status: 409
-                    detail: Report scoring is finalizing; retry GET shortly.
+                    detail: Report scoring is finalizing concurrently; retry shortly.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
                     errorCode: compliance.reconciliation_pending
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c3-01
         '422':
-          description: Compliance report cannot be served under current policy constraints
+          description: Compliance report cannot be served under current policy constraints (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -239,13 +483,17 @@ paths:
                 reportArchived:
                   value:
                     type: https://accessaudit.local/errors/compliance.report_policy_restricted
-                    title: Report cannot be queried under active compliance policy
+                    title: Report restricted by compliance policy
                     status: 422
                     detail: Report is quarantined due to corrupted DOM snapshot metadata.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
                     errorCode: compliance.report_policy_restricted
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c4-01
         '503':
-          description: AuditAndCompliance storage or read store temporarily unavailable
+          description: AuditAndCompliance storage or read store temporarily unavailable (IsRetriable = Yes)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
@@ -254,11 +502,28 @@ paths:
                 readStoreUnavailable:
                   value:
                     type: https://accessaudit.local/errors/compliance.service_unavailable
-                    title: Compliance service temporarily unavailable
+                    title: Compliance engine temporarily unavailable
                     status: 503
                     detail: Unable to read compliance report store; retry later.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
                     errorCode: compliance.service_unavailable
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c5-01
+        '504':
+          description: Read request timed out upstream (IsRetriable = Yes)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                readTimeout:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.upstream_timeout
+                    title: Upstream compliance dependency timed out
+                    status: 504
+                    detail: Compliance report lookup exceeded attempt timeout; retry safely.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    errorCode: compliance.upstream_timeout
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902c6-01
   /api/v1/compliance-reports/{complianceReportId}/re-evaluations:
     post:
       operationId: reevaluateComplianceReport
@@ -268,7 +533,9 @@ paths:
         from WCAG 2.1 to 2.2 via WcagVersion.UpgradeToLatest()) against the
         persisted DOM snapshot of an existing ComplianceReport. Requires a
         unique UUID Idempotency-Key so retries never execute duplicate
-        re-evaluations.
+        re-evaluations. Returns 200 OK for synchronous completion or 202
+        Accepted with Location header when queued for asynchronous AI
+        remediation.
       tags:
         - Compliance
       parameters:
@@ -289,7 +556,10 @@ paths:
                   remediationNote: null
       responses:
         '200':
-          description: Compliance report re-evaluated under the requested WCAG version
+          description: Compliance report re-evaluated synchronously under the requested WCAG version
+          headers:
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayedHeader'
           content:
             application/json:
               schema:
@@ -309,8 +579,34 @@ paths:
                     aiRemediationSummary: 'Increase interactive target size to at least 24x24 CSS pixels (WCAG 2.2 SC 2.5.8).'
                     failureReason: null
                     updatedAtUtc: '2026-12-06T21:20:05Z'
+        '202':
+          description: Compliance report re-evaluation accepted for asynchronous AI-enriched processing; poll Location URI
+          headers:
+            Location:
+              $ref: '#/components/headers/LocationHeader'
+            Idempotent-Replayed:
+              $ref: '#/components/headers/IdempotentReplayedHeader'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReportDto'
+              examples:
+                queuedReevaluation:
+                  summary: Queued asynchronous WCAG 2.2 re-evaluation
+                  value:
+                    complianceReportId: d4e5f6a7-8901-4bcd-8ef0-123456789abc
+                    projectId: 7c9e6679-7425-40de-944b-e07fc1f90ae7
+                    auditScopeId: 9cf56a07-082f-43d5-a153-4a49fa6509a7
+                    websiteUrl: https://ready.example.com
+                    wcagVersion: '2.2'
+                    status: Pending
+                    auditScore: null
+                    violationCount: 0
+                    aiRemediationSummary: null
+                    failureReason: null
+                    updatedAtUtc: '2026-12-06T21:20:00Z'
         '400':
-          description: Invalid complianceReportId, missing Idempotency-Key, or malformed request payload
+          description: Invalid complianceReportId, missing Idempotency-Key, or malformed request payload (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -318,14 +614,18 @@ paths:
               examples:
                 invalidReevaluationRequest:
                   value:
-                    type: https://accessaudit.local/errors/compliance.invalid_request
-                    title: Invalid re-evaluation request
+                    type: https://accessaudit.local/errors/validation.contract_violation
+                    title: Input contract validation error
                     status: 400
                     detail: Missing or invalid Idempotency-Key header or unknown request property.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
-                    errorCode: compliance.invalid_request
+                    errorCode: validation.contract_violation
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d1-01
+                    errors:
+                      Idempotency-Key:
+                        - 'Header Idempotency-Key is required and must be a valid UUID.'
         '404':
-          description: Target ComplianceReport was not found
+          description: Target ComplianceReport was not found (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -339,23 +639,28 @@ paths:
                     detail: ComplianceReport 'd4e5f6a7-8901-4bcd-8ef0-123456789abc' was not found.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
                     errorCode: compliance.report_not_found
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d2-01
         '409':
-          description: Idempotency-Key conflict or report is already being re-evaluated
+          description: Parallel race — a re-evaluation with this Idempotency-Key is currently InProgress (IsRetriable = Conditional, retry after Retry-After)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
               examples:
-                reevaluationConflict:
+                reevaluationInProgress:
                   value:
-                    type: https://accessaudit.local/errors/compliance.idempotency_conflict
-                    title: Re-evaluation conflict
+                    type: https://accessaudit.local/errors/idempotency.request_in_progress
+                    title: Idempotent request already in progress
                     status: 409
-                    detail: Idempotency-Key was reused with a different targetWcagVersion or reason.
+                    detail: A re-evaluation with this Idempotency-Key is currently being processed; retry after the indicated interval.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
-                    errorCode: compliance.idempotency_conflict
+                    errorCode: idempotency.request_in_progress
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d3-01
         '422':
-          description: Business rule violation (unsupported WCAG version or report in invalid state)
+          description: Business rule violation (unsupported WCAG version) or Idempotency-Key payload hash mismatch (IsRetriable = No)
           content:
             application/problem+json:
               schema:
@@ -369,8 +674,21 @@ paths:
                     detail: Supported WCAG versions are 2.0, 2.1 and 2.2.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
                     errorCode: audit.unsupported_wcag_version
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d4-01
+                idempotencyPayloadMismatch:
+                  value:
+                    type: https://accessaudit.local/errors/idempotency.payload_mismatch
+                    title: Idempotency key payload mismatch
+                    status: 422
+                    detail: The Idempotency-Key was already used with a different targetWcagVersion or reason payload hash.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: idempotency.payload_mismatch
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d5-01
         '503':
-          description: Scoring engine or AI provider temporarily unavailable
+          description: Scoring engine or AI provider temporarily unavailable (IsRetriable = Yes, with same Idempotency-Key)
+          headers:
+            Retry-After:
+              $ref: '#/components/headers/RetryAfterHeader'
           content:
             application/problem+json:
               schema:
@@ -384,18 +702,57 @@ paths:
                     detail: Temporary failure during WCAG re-evaluation; retry safely with the same Idempotency-Key.
                     instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
                     errorCode: compliance.service_unavailable
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d6-01
+        '504':
+          description: Scoring engine or AI provider timed out (IsRetriable = Yes, with same Idempotency-Key)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+              examples:
+                scoringTimeout:
+                  value:
+                    type: https://accessaudit.local/errors/compliance.upstream_timeout
+                    title: Upstream compliance dependency timed out
+                    status: 504
+                    detail: Downstream scoring or AI provider exceeded the configured attempt timeout; retry with the same Idempotency-Key.
+                    instance: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc/re-evaluations
+                    errorCode: compliance.upstream_timeout
+                    traceId: 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902d7-01
 components:
+  headers:
+    LocationHeader:
+      description: Canonical URI of the created or asynchronously tracked ComplianceReport resource.
+      schema:
+        type: string
+        format: uri-reference
+      example: /api/v1/compliance-reports/d4e5f6a7-8901-4bcd-8ef0-123456789abc
+    IdempotentReplayedHeader:
+      description: Present and set to true when the response is replayed verbatim from auditandcompliance.IdempotentRequests without re-executing domain logic.
+      schema:
+        type: boolean
+      example: true
+    RetryAfterHeader:
+      description: Recommended delay in seconds before the caller retries a 409 InProgress race or 503 Service Unavailable response.
+      schema:
+        type: integer
+        minimum: 1
+      example: 15
   parameters:
     IdempotencyKeyHeader:
       name: Idempotency-Key
       in: header
       required: true
       description: >-
-        Consumer-generated UUID uniquely identifying a single POST operation.
-        AuditAndCompliance atomically persists the key with a canonical hash of
-        the request payload for at least 24 hours. Identical retries replay the
-        stored terminal response; mismatched payloads return 409 Conflict.
-        Transient 503 responses are not stored as terminal outcomes.
+        Consumer-generated UUID uniquely identifying a single POST operation,
+        created once before any Retry loop. AuditAndCompliance atomically
+        persists the key with a SHA-256 hash of the canonical request payload
+        in auditandcompliance.IdempotentRequests for 24 hours. Identical
+        retries replay the stored terminal response with Idempotent-Replayed:
+        true; parallel in-flight requests return 409 Conflict + Retry-After;
+        mismatched payload hashes return 422 Unprocessable Entity
+        (idempotency.payload_mismatch). Transient 503/504 responses are not
+        stored as terminal outcomes.
       schema:
         type: string
         format: uuid
@@ -594,33 +951,75 @@ components:
         updatedAtUtc:
           type: string
           format: date-time
+    ComplianceReportPageDto:
+      type: object
+      description: Cursor-paginated collection envelope for GET /api/v1/compliance-reports.
+      required:
+        - items
+        - pageSize
+        - hasNextPage
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/ComplianceReportDto'
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+        hasNextPage:
+          type: boolean
+        nextCursor:
+          type:
+            - string
+            - 'null'
+          description: Opaque Base64URL keyset token for fetching the next page; null when hasNextPage is false.
     ProblemDetails:
       type: object
+      description: IETF RFC 9457 Problem Details envelope with AccessAudit extensions (errorCode, traceId, and errors for HTTP 400).
       required:
         - type
         - title
         - status
+        - detail
+        - instance
         - errorCode
+        - traceId
       properties:
         type:
           type: string
           format: uri
+          pattern: '^https://accessaudit\.local/errors/(audit|compliance|project|billing|idempotency|validation)\.[a-z_]+$'
+          description: URI classifying the problem type using the AccessAudit convention https://accessaudit.local/errors/{errorCode}.
         title:
           type: string
+          description: Short, constant human-readable summary of the problem type.
         status:
           type: integer
           minimum: 400
           maximum: 599
+          description: Numeric HTTP status code (400, 404, 409, 422, 503, 504).
         detail:
-          type:
-            - string
-            - 'null'
+          type: string
+          description: Occurrence-specific explanation without leaking stack traces or internal SQL details.
         instance:
-          type:
-            - string
-            - 'null'
+          type: string
           format: uri-reference
+          description: URI path of the called HTTP endpoint where the error occurred.
         errorCode:
           type: string
-          pattern: '^(audit|compliance|project)\.[a-z_]+$'
-          description: Stable machine-readable AccessAudit domain error code.
+          pattern: '^(audit|compliance|project|billing|idempotency|validation)\.[a-z_]+$'
+          description: Stable machine-readable AccessAudit domain, idempotency, validation, or integration error code.
+        traceId:
+          type: string
+          pattern: '^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$'
+          description: W3C traceContext correlation identifier (Activity.Current?.Id) shared across microservices.
+        errors:
+          type: object
+          description: Optional dictionary mapping DTO field names to validation error arrays (present for HTTP 400 Bad Request responses).
+          additionalProperties:
+            type: array
+            items:
+              type: string
