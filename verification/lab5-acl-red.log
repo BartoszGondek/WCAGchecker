@@ -1,0 +1,164 @@
+  Trwa określanie projektów do przywrócenia...
+  Przywrócono element src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\AccessAudit.AccountAndBilling.Infrastructure.csproj (w 1,29 s).
+  Przywrócono element tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\AccessAudit.AccountAndBilling.Infrastructure.Tests.csproj (w 1,29 s).
+  Projekty aktualne na potrzeby przywrócenia: 2 z 4.
+  AccessAudit.AccountAndBilling.Domain -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Domain\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Domain.dll
+  AccessAudit.AccountAndBilling.Application -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Application\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Application.dll
+  AccessAudit.AccountAndBilling.Infrastructure -> src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.dll
+  AccessAudit.AccountAndBilling.Infrastructure.Tests -> tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll
+Przebieg testu dla: tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+[xUnit.net 00:00:00.74]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "CAPTURED", transactionId: " ") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "DECLINED", transactionId: "pg_tx_1") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "SOMETHING_NEW", transactionId: "pg_tx_1") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(gatewayCode: "05") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(gatewayCode: "51") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(amount: "100", currency: "JPY") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(amount: "100.005", currency: "PLN") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: "77") [FAIL]
+[xUnit.net 00:00:00.76]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: "91") [FAIL]
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "CAPTURED", transactionId: " ") [171 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(String status, String transactionId) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 75
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass8_0.<ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 76
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "DECLINED", transactionId: "pg_tx_1") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(String status, String transactionId) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 75
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass8_0.<ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 76
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(status: "SOMETHING_NEW", transactionId: "pg_tx_1") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable(String status, String transactionId) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 75
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass8_0.<ToDomainResult_WhenCaptureIsNotProven_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 76
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(gatewayCode: "05") [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainException(GatewayErrorDto error, SubscriptionId subscriptionId) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 15
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(String gatewayCode) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 91
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(gatewayCode: "51") [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainException(GatewayErrorDto error, SubscriptionId subscriptionId) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 15
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenCardDeclined_ReturnsCardDeclinedException(String gatewayCode) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 91
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(amount: "100", currency: "JPY") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Domain.Exceptions.InvalidCurrencyException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(String amount, String currency) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 53
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToGatewayRequest(SubscriptionId subscriptionId, MoneyAmount amount, PaymentToken paymentToken, Guid idempotencyKey) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 9
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass6_0.<ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 53
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(amount: "100.005", currency: "PLN") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Domain.Exceptions.InvalidCurrencyException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency(String amount, String currency) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 53
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToGatewayRequest(SubscriptionId subscriptionId, MoneyAmount amount, PaymentToken paymentToken, Guid idempotencyKey) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 9
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass6_0.<ToGatewayRequest_WhenAmountCannotBeExpressedInCents_ThrowsInvalidCurrency>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 53
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: "77") [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainException(GatewayErrorDto error, SubscriptionId subscriptionId) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 15
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(String gatewayCode) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 105
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: "91") [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainException(GatewayErrorDto error, SubscriptionId subscriptionId) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 15
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(String gatewayCode) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 105
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: null) [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_MapsSubscriptionTokenAndIdempotencyKey [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_UnderPolishCulture_WritesIntegerCentsAndUppercaseCurrency [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "sub_00000000-0000-0000-0000-000000000001") [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "7c9e6679-7425-40de-944b-e07fc1f90ae7") [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "sub_not-a-uuid") [FAIL]
+[xUnit.net 00:00:00.80]     AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptured_MapsTransactionIdAndUtcTime [FAIL]
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(gatewayCode: null) [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainException(GatewayErrorDto error, SubscriptionId subscriptionId) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 15
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainException_WhenIssuerUnavailableOrUnknown_ReturnsUnavailable(String gatewayCode) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 105
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_MapsSubscriptionTokenAndIdempotencyKey [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToGatewayRequest(SubscriptionId subscriptionId, MoneyAmount amount, PaymentToken paymentToken, Guid idempotencyKey) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 9
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_MapsSubscriptionTokenAndIdempotencyKey() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 38
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_UnderPolishCulture_WritesIntegerCentsAndUppercaseCurrency [2 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToGatewayRequest(SubscriptionId subscriptionId, MoneyAmount amount, PaymentToken paymentToken, Guid idempotencyKey) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 9
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToGatewayRequest_UnderPolishCulture_WritesIntegerCentsAndUppercaseCurrency() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 26
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "sub_00000000-0000-0000-0000-000000000001") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(String reference) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 83
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass9_0.<ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 84
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "7c9e6679-7425-40de-944b-e07fc1f90ae7") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(String reference) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 83
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass9_0.<ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 84
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(reference: "sub_not-a-uuid") [< 1 ms]
+  Komunikat o błędzie:
+   Assert.Throws() Failure: Exception type was not an exact match
+Expected: typeof(AccessAudit.AccountAndBilling.Application.Ports.PaymentGatewayUnavailableException)
+Actual:   typeof(System.NotImplementedException)
+---- System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable(String reference) in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 83
+----- Inner Stack Trace -----
+   at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.<>c__DisplayClass9_0.<ToDomainResult_WhenSubscriptionReferenceIsWrong_ThrowsUnavailable>b__0() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 84
+  Niepowodzenie AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptured_MapsTransactionIdAndUtcTime [< 1 ms]
+  Komunikat o błędzie:
+   System.NotImplementedException : The method or operation is not implemented.
+  Ślad stosu:
+     at AccessAudit.AccountAndBilling.Infrastructure.Acl.PaymentGatewayTranslator.ToDomainResult(GatewayChargeResponseDto response, SubscriptionId expectedSubscription) in src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\Acl\PaymentGatewayTranslator.cs:line 12
+   at AccessAudit.AccountAndBilling.Infrastructure.Tests.Acl.PaymentGatewayTranslatorTests.ToDomainResult_WhenCaptured_MapsTransactionIdAndUtcTime() in tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\Acl\PaymentGatewayTranslatorTests.cs:line 62
+
+Niepowodzenie! — niepowodzenie:    16, powodzenie:     0, pominięto:     0, łącznie:    16, czas trwania: 255 ms - AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (net10.0)

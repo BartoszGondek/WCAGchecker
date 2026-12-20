@@ -1,0 +1,10 @@
+  Trwa określanie projektów do przywrócenia...
+  Wszystkie projekty są aktualne na potrzeby przywrócenia.
+  AccessAudit.AccountAndBilling.Domain -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Domain\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Domain.dll
+  AccessAudit.AccountAndBilling.Application -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Application\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Application.dll
+  AccessAudit.AccountAndBilling.Infrastructure -> src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.dll
+  AccessAudit.AccountAndBilling.Infrastructure.Tests -> tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll
+Przebieg testu dla: tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    32, pominięto:     0, łącznie:    32, czas trwania: 177 ms - AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (net10.0)

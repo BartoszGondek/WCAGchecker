@@ -5,6 +5,8 @@ Before modifying code, migrations, or contracts, read:
 - `docs/architecture/stateDiagram-ProjectAudit.md` (Lab 2 Project Audit lifecycle & core invariants)
 - `docs/architecture/context-map.md` (Lab 3 Bounded Contexts, Context Map & Payment Gateway ACL)
 - `docs/architecture/fitness-functions.md` (Lab 4 Architectural Fitness Functions `FF-01`..`FF-07` & versioning policy)
+- `docs/architecture/rest-and-error-catalog.md` (HTTP status codes, `errorCode`, idempotency protocol)
+- `docs/architecture/resilience-policies.md` (timeouts, retries, circuit breakers)
 - `docs/contracts/openapi-audit-and-compliance.yaml` (Lab 4 Contract-First OpenAPI 3.1.0 specification)
 
 If any required artifact or prerequisite is missing, report it explicitly instead of inventing behavior.
@@ -17,7 +19,79 @@ If any required artifact or prerequisite is missing, report it explicitly instea
 - **FF-04 (Payment Gateway ACL containment):** Keep `PaymentGatewayAcl`, `PaymentGatewayTranslator`, `HttpPaymentGatewayAdapter`, and all foreign `Gateway*Dto` types `internal` inside `AccessAudit.AccountAndBilling.Infrastructure.Acl`. `IPaymentGatewayPort` in `AccessAudit.AccountAndBilling.Application.Ports` must expose only domain types (`SubscriptionId`, `MoneyAmount`, `PaymentToken`, `PaymentAuthorizationResult`, `PaymentRefundResult`)—never raw card numbers or foreign DTOs.
 - **FF-05 (Microservice & schema autonomy):** Never add `<ProjectReference>`, `using`, or shared domain binaries across `src/Services/ProjectManagement`, `src/Services/AuditAndCompliance`, and `src/Services/AccountAndBilling`. Keep database schemas strictly separated (`projectmanagement`, `auditandcompliance`, `accountandbilling`) with zero shared tables, cross-schema `FOREIGN KEY`s, or cross-schema `JOIN`s. Communicate only via versioned HTTP contracts or integration events using service-local DTOs.
 - **FF-06 (Contract-First OpenAPI compliance):** Update `docs/contracts/openapi-audit-and-compliance.yaml` before changing controllers or HTTP clients. Every `POST` endpoint requires a UUID `Idempotency-Key` header. Request schemas enforce `additionalProperties: false`. All error responses (`400`, `404`, `409`, `422`, `503`) return `application/problem+json` with `errorCode`. Never introduce breaking changes inside `/api/v1/`; consumers must be tolerant readers and handle unknown statuses safely.
-- **FF-07 (Performance, reliability & idempotency):** Keep `p95 < 400 ms` and `HTTP 5xx < 0.5%` under defined load, with zero duplicate evaluations or charges for repeated `Idempotency-Key` requests. Replaying the same key with a different payload must return `409 Conflict`. Reconcile uncertain external/gateway outcomes before retrying.
+- **FF-07 (Performance, reliability & idempotency):** Keep `p95 < 400 ms` and `HTTP 5xx < 0.5%` under defined load, with zero duplicate evaluations or charges for repeated `Idempotency-Key` requests. Replaying the same key with a different payload must return `422` (`idempotency.payload_mismatch`); a parallel request with the same key returns `409` with `Retry-After`. Reconcile uncertain external/gateway outcomes before retrying.
+## Documentation Map (Single Source of Truth)
+
+| Question | Read |
+|---|---|
+| Aggregates, Value Objects, invariants, exception codes | `docs/architecture/aggregates-and-invariants.md` |
+| Project audit lifecycle, scoring strategy | `docs/architecture/stateDiagram-ProjectAudit.md` |
+| Context relations, payment gateway ACL mapping table | `docs/architecture/context-map.md` |
+| Layer and service guards | `docs/architecture/fitness-functions.md` |
+| HTTP status codes, `errorCode`, idempotency protocol | `docs/architecture/rest-and-error-catalog.md` |
+| Timeouts, retries, circuit breakers | `docs/architecture/resilience-policies.md` |
+| Wire format of AuditAndCompliance | `docs/contracts/openapi-*.yaml` |
+
+Code must follow these files. When code and a document disagree, stop and report it; do not silently pick one.
+
+Folder names are historical: `AccessAudit.AuditEngine.*` holds the AccountAndBilling projects and `AccessAudit.ComplianceAndAI.*` holds the AuditAndCompliance projects. Project, assembly and namespace names are correct.
+
+## Commands
+
+```powershell
+dotnet build AccessAudit.sln
+dotnet test AccessAudit.sln                                   # IntegrationTests need a running Docker engine
+dotnet test tests/Architecture/AccessAudit.Architecture.Tests # fast guard, run after every change
+docker compose up -d --build --wait                           # needs .env, copied from .env.example
+```
+
+Migrations (after `dotnet tool restore`): `dotnet ef migrations add <Name> -p <Infrastructure project> -s <Presentation project> -o Persistence/Migrations`.
+
+## Work Protocol: Plan → Red → Green
+
+1. **Plan:** name the document section, the files and the tests you are going to touch. No code yet.
+2. **Red:** write the tests first and run them. They must fail because the behavior is missing, not because of a compile error in the test. Show the output.
+3. **Green:** write the smallest code that passes. Never edit a test only to make it pass.
+4. Run the architecture tests and the whole suite, then report exact results.
+
+## Layer Rules
+
+- **Domain:** plain C#. No packages or project references, no public setters, no ORM attributes. State changes only through constructors and domain methods, which throw sealed exceptions derived from the service's own base domain exception.
+- **Application:** commands, queries, handlers and ports. No EF Core, no ASP.NET Core.
+- **Infrastructure:** EF Core, HTTP and Redis adapters. `DbContext`, repositories, stores and `Acl` types are `internal sealed`; only `DependencyInjection` is public.
+- **Presentation:** controllers map a request to one command or query and return the result. No business rules and no error mapping; exceptions are mapped centrally by an `IExceptionHandler`.
+
+## CQRS
+
+- A **command** loads a tracked aggregate, calls its domain method and saves.
+- A **query** uses `.AsNoTracking()`, returns a DTO and never changes state.
+- One handler per use case, `internal sealed`, registered in `AddApplication()`.
+
+## Anti-Corruption Layer (`Infrastructure/Acl`)
+
+- `IPaymentGatewayPort` (Application/Ports) → `PaymentGatewayAcl` (facade) → `PaymentGatewayTranslator` (pure mapping, no I/O) + `HttpPaymentGatewayAdapter` (network only, no mapping).
+- Format and parse with `CultureInfo.InvariantCulture`. Money is integer cents on the wire; never round silently.
+- Foreign error codes become our exceptions. An unknown code means "outcome unknown" (`PaymentGatewayUnavailableException`), never "declined" and never "paid".
+
+## Tests
+
+- Arrange, Act, Assert; name `Method_WhenCondition_ShouldExpectedResult` (the word `Should` may be omitted).
+- Assert observable results. No tautological mocks, i.e. tests that only check what the mock was told to return.
+- Integration tests run on real SQL Server and Redis (Testcontainers) with real migrations. **Forbidden there:** `UseInMemoryDatabase`, SQLite, mocked repositories, mocked caches.
+
+## HTTP Contract (Lab 6)
+
+- Contract first: change `docs/contracts/openapi-*.yaml` before the code. DTO names, types, nullability and status codes match the schemas 1:1. Enums are strings.
+- Every `POST` takes a UUID `Idempotency-Key`. The server stores it with a SHA-256 hash of the request in the same SQL transaction as the result.
+
+| Situation | Response |
+|---|---|
+| New key | normal result |
+| Same key, same request | stored response and `Idempotent-Replayed: true` |
+| Same key, request still running | `409 idempotency.request_in_progress` and `Retry-After` |
+| Same key, different request | `422 idempotency.payload_mismatch` |
+
+- Secrets live only in `.env` (ignored by git), user-secrets or environment variables.
 
 ## Verification & Build Discipline
 

@@ -19,6 +19,9 @@ internal sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
             .HasConversion(version => version!.Version, value => new WcagVersion(value)).HasMaxLength(3);
         builder.Property(p => p.State).HasConversion<string>().HasMaxLength(32).IsRequired();
         builder.Property(p => p.CreatedAt).IsRequired();
+        // The single mapping of the aggregate -> child relationship; the column is AuditScopes.ProjectId.
+        builder.HasMany(p => p.Scopes).WithOne().HasForeignKey(s => s.ProjectIdentity).OnDelete(DeleteBehavior.Cascade);
+        builder.Navigation(p => p.Scopes).UsePropertyAccessMode(PropertyAccessMode.Field);
         builder.Ignore(p => p.Id);
         builder.Ignore(p => p.WebsiteUrl);
         builder.Ignore(p => p.WcagVersion);

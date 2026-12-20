@@ -13,6 +13,7 @@
   <ItemGroup>
     <ProjectReference Include="..\AccessAudit.AuditEngine.Application\AccessAudit.AccountAndBilling.Application.csproj" />
     <ProjectReference Include="..\AccessAudit.AuditEngine.Domain\AccessAudit.AccountAndBilling.Domain.csproj" />
+    <ProjectReference Include="..\AccessAudit.AccountAndBilling.Infrastructure\AccessAudit.AccountAndBilling.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

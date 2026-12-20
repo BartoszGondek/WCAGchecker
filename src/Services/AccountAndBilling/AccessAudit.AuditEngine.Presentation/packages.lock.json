@@ -24,6 +24,12 @@
       },
       "accessaudit.accountandbilling.domain": {
         "type": "Project"
+      },
+      "accessaudit.accountandbilling.infrastructure": {
+        "type": "Project",
+        "dependencies": {
+          "AccessAudit.AccountAndBilling.Application": "[1.0.0, )"
+        }
       }
     }
   }
