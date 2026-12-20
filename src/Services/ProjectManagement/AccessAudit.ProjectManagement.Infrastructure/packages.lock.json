@@ -314,7 +314,8 @@
       "accessaudit.projectmanagement.application": {
         "type": "Project",
         "dependencies": {
-          "AccessAudit.ProjectManagement.Domain": "[1.0.0, )"
+          "AccessAudit.ProjectManagement.Domain": "[1.0.0, )",
+          "Microsoft.Extensions.DependencyInjection.Abstractions": "[10.0.15, )"
         }
       },
       "accessaudit.projectmanagement.domain": {

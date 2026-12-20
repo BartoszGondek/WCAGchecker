@@ -1,5 +1,4 @@
 using System.Text.Json;
-using AccessAudit.ProjectManagement.Domain.Aggregates;
 using AccessAudit.ProjectManagement.Domain.Entities;
 using AccessAudit.ProjectManagement.Domain.ValueObjects;
 using Microsoft.EntityFrameworkCore;
@@ -19,7 +18,6 @@ internal sealed class AuditScopeConfiguration : IEntityTypeConfiguration<AuditSc
         builder.Property(s => s.ProjectIdentity).HasColumnName("ProjectId")
             .HasConversion(id => id.Value, value => new ProjectId(value)).IsRequired();
         builder.HasIndex(s => s.ProjectIdentity);
-        builder.HasOne<Project>().WithMany().HasForeignKey(s => s.ProjectIdentity).OnDelete(DeleteBehavior.Cascade);
         builder.Property(s => s.Dom).IsRequired();
         builder.Property(s => s.CapturedAt).IsRequired();
 

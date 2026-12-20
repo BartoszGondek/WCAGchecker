@@ -1,0 +1,44 @@
+  Trwa określanie projektów do przywrócenia...
+  Wszystkie projekty są aktualne na potrzeby przywrócenia.
+  AccessAudit.AuditAndCompliance.Domain -> src\Services\AuditAndCompliance\AccessAudit.ComplianceAndAI.Domain\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Domain.dll
+  AccessAudit.AuditAndCompliance.Application -> src\Services\AuditAndCompliance\AccessAudit.ComplianceAndAI.Application\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Application.dll
+  AccessAudit.ProjectManagement.Domain -> src\Services\ProjectManagement\AccessAudit.ProjectManagement.Domain\bin\Debug\net10.0\AccessAudit.ProjectManagement.Domain.dll
+  AccessAudit.AccountAndBilling.Domain -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Domain\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Domain.dll
+  AccessAudit.ProjectManagement.Application -> src\Services\ProjectManagement\AccessAudit.ProjectManagement.Application\bin\Debug\net10.0\AccessAudit.ProjectManagement.Application.dll
+  AccessAudit.ProjectManagement.Domain.Tests -> tests\ProjectManagement\AccessAudit.ProjectManagement.Domain.Tests\bin\Debug\net10.0\AccessAudit.ProjectManagement.Domain.Tests.dll
+Przebieg testu dla: tests\ProjectManagement\AccessAudit.ProjectManagement.Domain.Tests\bin\Debug\net10.0\AccessAudit.ProjectManagement.Domain.Tests.dll (.NETCoreApp,Version=v10.0)
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    21, pominięto:     0, łącznie:    21, czas trwania: 133 ms - AccessAudit.ProjectManagement.Domain.Tests.dll (net10.0)
+  AccessAudit.ProjectManagement.Infrastructure -> src\Services\ProjectManagement\AccessAudit.ProjectManagement.Infrastructure\bin\Debug\net10.0\AccessAudit.ProjectManagement.Infrastructure.dll
+  AccessAudit.AuditAndCompliance.Infrastructure -> src\Services\AuditAndCompliance\AccessAudit.AuditAndCompliance.Infrastructure\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Infrastructure.dll
+  AccessAudit.AccountAndBilling.Application -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Application\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Application.dll
+  AccessAudit.AuditAndCompliance.Domain.Tests -> tests\AuditAndCompliance\AccessAudit.AuditAndCompliance.Domain.Tests\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Domain.Tests.dll
+  AccessAudit.ProjectManagement.Application.Tests -> tests\ProjectManagement\AccessAudit.ProjectManagement.Application.Tests\bin\Debug\net10.0\AccessAudit.ProjectManagement.Application.Tests.dll
+Przebieg testu dla: tests\ProjectManagement\AccessAudit.ProjectManagement.Application.Tests\bin\Debug\net10.0\AccessAudit.ProjectManagement.Application.Tests.dll (.NETCoreApp,Version=v10.0)
+  AccessAudit.AccountAndBilling.Infrastructure -> src\Services\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.dll
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+  AccessAudit.AccountAndBilling.Infrastructure.Tests -> tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll
+Przebieg testu dla: tests\AccountAndBilling\AccessAudit.AccountAndBilling.Infrastructure.Tests\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (.NETCoreApp,Version=v10.0)
+  AccessAudit.ProjectManagement.Presentation -> src\Services\ProjectManagement\AccessAudit.ProjectManagement.Presentation\bin\Debug\net10.0\AccessAudit.ProjectManagement.Presentation.dll
+  AccessAudit.AuditAndCompliance.Presentation -> src\Services\AuditAndCompliance\AccessAudit.ComplianceAndAI.Presentation\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Presentation.dll
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    16, pominięto:     0, łącznie:    16, czas trwania: 217 ms - AccessAudit.ProjectManagement.Application.Tests.dll (net10.0)
+Przebieg testu dla: tests\AuditAndCompliance\AccessAudit.AuditAndCompliance.Domain.Tests\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.Domain.Tests.dll (.NETCoreApp,Version=v10.0)
+  AccessAudit.AuditAndCompliance.IntegrationTests -> tests\AuditAndCompliance\AccessAudit.AuditAndCompliance.IntegrationTests\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.IntegrationTests.dll
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+Przebieg testu dla: tests\AuditAndCompliance\AccessAudit.AuditAndCompliance.IntegrationTests\bin\Debug\net10.0\AccessAudit.AuditAndCompliance.IntegrationTests.dll (.NETCoreApp,Version=v10.0)
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    32, pominięto:     0, łącznie:    32, czas trwania: 170 ms - AccessAudit.AccountAndBilling.Infrastructure.Tests.dll (net10.0)
+  AccessAudit.AccountAndBilling.Presentation -> src\Services\AccountAndBilling\AccessAudit.AuditEngine.Presentation\bin\Debug\net10.0\AccessAudit.AccountAndBilling.Presentation.dll
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    16, pominięto:     0, łącznie:    16, czas trwania: 166 ms - AccessAudit.AuditAndCompliance.Domain.Tests.dll (net10.0)
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    14, pominięto:     0, łącznie:    14, czas trwania: 7 s - AccessAudit.AuditAndCompliance.IntegrationTests.dll (net10.0)
+  AccessAudit.Architecture.Tests -> tests\Architecture\AccessAudit.Architecture.Tests\bin\Debug\net10.0\AccessAudit.Architecture.Tests.dll
+Przebieg testu dla: tests\Architecture\AccessAudit.Architecture.Tests\bin\Debug\net10.0\AccessAudit.Architecture.Tests.dll (.NETCoreApp,Version=v10.0)
+Łączna liczba plików testowych dopasowanych do określonego wzorca: 1.
+
+Powodzenie!    — niepowodzenie:     0, powodzenie:    19, pominięto:     0, łącznie:    19, czas trwania: 1 s - AccessAudit.Architecture.Tests.dll (net10.0)

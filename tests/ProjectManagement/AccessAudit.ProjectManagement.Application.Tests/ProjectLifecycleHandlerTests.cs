@@ -1,5 +1,5 @@
 using AccessAudit.ProjectManagement.Application.Repositories;
-using AccessAudit.ProjectManagement.Application.Services;
+using AccessAudit.ProjectManagement.Application.Features.Projects;
 using AccessAudit.ProjectManagement.Domain.Aggregates;
 using AccessAudit.ProjectManagement.Domain.Entities;
 using AccessAudit.ProjectManagement.Domain.Exceptions;
@@ -7,19 +7,17 @@ using Moq;
 
 namespace AccessAudit.ProjectManagement.Application.Tests;
 
-public class ProjectLifecycleServiceTests
+public class ProjectLifecycleHandlerTests
 {
     private readonly Mock<IProjectRepository> _projects = new();
 
-    
-    private ProjectManagementService Service => new(_projects.Object);
 
     [Fact]
     public async Task GetProjects_ReturnsMaterializedReadModels()
     {
         var project = new Project("https://example.com");
-        _projects.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { project });
-        var dto = Assert.Single(await Service.GetProjectsAsync());
+        _projects.Setup(r => r.GetAllReadOnlyAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new[] { project });
+        var dto = Assert.Single(await new GetAllProjectsQueryHandler(_projects.Object).HandleAsync(new GetAllProjectsQuery()));
         Assert.Equal(project.Id, dto.Id);
         Assert.Equal("Registered", dto.State);
     }
@@ -28,14 +26,14 @@ public class ProjectLifecycleServiceTests
     public async Task DeleteProject_WhenExists_DelegatesToRepository()
     {
         var project = ExistingProject();
-        await Service.DeleteProjectAsync(project.Id);
+        await new DeleteProjectCommandHandler(_projects.Object).HandleAsync(new DeleteProjectCommand(project.Id));
         _projects.Verify(r => r.DeleteAsync(project, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task DeleteProject_WhenMissing_DoesNotDelete()
     {
-        await Assert.ThrowsAsync<ProjectNotFoundException>(() => Service.DeleteProjectAsync(Guid.NewGuid()));
+        await Assert.ThrowsAsync<ProjectNotFoundException>(() => new DeleteProjectCommandHandler(_projects.Object).HandleAsync(new DeleteProjectCommand(Guid.NewGuid())));
         _projects.Verify(r => r.DeleteAsync(It.IsAny<Project>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -44,7 +42,7 @@ public class ProjectLifecycleServiceTests
     {
         var project = ExistingProject();
         project.ExtractDom();
-        var dto = await Service.CompleteAuditAsync(project.Id);
+        var dto = await new CompleteAuditCommandHandler(_projects.Object).HandleAsync(new CompleteAuditCommand(project.Id));
         Assert.Equal("AuditCompleted", dto.State);
         _projects.Verify(r => r.SaveAsync(project, It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -53,7 +51,7 @@ public class ProjectLifecycleServiceTests
     public async Task CompleteAudit_WhenRegistered_DoesNotSave()
     {
         var project = ExistingProject();
-        await Assert.ThrowsAsync<InvalidProjectAuditTransitionException>(() => Service.CompleteAuditAsync(project.Id));
+        await Assert.ThrowsAsync<InvalidProjectAuditTransitionException>(() => new CompleteAuditCommandHandler(_projects.Object).HandleAsync(new CompleteAuditCommand(project.Id)));
         _projects.Verify(r => r.SaveAsync(It.IsAny<Project>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
@@ -65,7 +63,7 @@ public class ProjectLifecycleServiceTests
         project.CompleteAudit();
 
         await Assert.ThrowsAsync<InvalidProjectAuditTransitionException>(() =>
-            Service.ExtractDomAndCaptureScreenshotsAsync(project.Id, "<html/>", []));
+            new ExtractDomAndCaptureScreenshotsCommandHandler(_projects.Object).HandleAsync(new ExtractDomAndCaptureScreenshotsCommand(project.Id, "<html/>", [])));
 
         _projects.Verify(r => r.SaveAsync(It.IsAny<Project>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -74,6 +72,7 @@ public class ProjectLifecycleServiceTests
     {
         var project = new Project("https://example.com");
         _projects.Setup(r => r.GetByIdAsync(project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(project);
+        _projects.Setup(r => r.GetByIdReadOnlyAsync(project.Id, It.IsAny<CancellationToken>())).ReturnsAsync(project);
         return project;
     }
 }

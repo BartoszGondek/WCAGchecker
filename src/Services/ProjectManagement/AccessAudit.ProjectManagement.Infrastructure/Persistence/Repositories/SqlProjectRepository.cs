@@ -10,10 +10,16 @@ internal sealed class SqlProjectRepository(ProjectManagementDbContext db) : IPro
     public Task<Project?> GetByIdAsync(Guid projectId, CancellationToken cancellationToken = default)
     {
         var id = new ProjectId(projectId);
-        return db.Projects.FirstOrDefaultAsync(p => p.Identity == id, cancellationToken);
+        return db.Projects.Include(p => p.Scopes).FirstOrDefaultAsync(p => p.Identity == id, cancellationToken);
     }
 
-    public async Task<IReadOnlyCollection<Project>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<Project?> GetByIdReadOnlyAsync(Guid projectId, CancellationToken cancellationToken = default)
+    {
+        var id = new ProjectId(projectId);
+        return db.Projects.AsNoTracking().Include(p => p.Scopes).FirstOrDefaultAsync(p => p.Identity == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyCollection<Project>> GetAllReadOnlyAsync(CancellationToken cancellationToken = default)
         => await db.Projects.AsNoTracking().OrderBy(p => p.CreatedAt).ThenBy(p => p.Identity).ToListAsync(cancellationToken);
 
     public async Task SaveAsync(Project project, CancellationToken cancellationToken = default)

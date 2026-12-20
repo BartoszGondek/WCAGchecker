@@ -1,0 +1,47 @@
+# AuditAndCompliance API. Visual Studio (F5): 5242. Docker Compose: change to 5252.
+@host = http://localhost:5242
+@key = 5b0f0a3e-6a0e-4e0b-9a53-6f4f0a1c0001
+
+### 1. Evaluate: 201 with Location. Send it again: same response plus Idempotent-Replayed: true.
+POST {{host}}/api/v1/compliance-evaluations
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{
+  "projectId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "auditScopeId": "8d9e6679-7425-40de-944b-e07fc1f90ae8",
+  "websiteUrl": "https://www.example.com/",
+  "wcagVersion": "2.0",
+  "domSnapshot": "<html lang=\"en\"><title>T</title><img src=\"a.png\"><label>E <input type=\"email\"></label></html>",
+  "screenshotReferences": ["shots/home.png"]
+}
+
+### 2. The same key with a different body: 422 idempotency.payload_mismatch.
+POST {{host}}/api/v1/compliance-evaluations
+Content-Type: application/json
+Idempotency-Key: {{key}}
+
+{
+  "projectId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+  "auditScopeId": "8d9e6679-7425-40de-944b-e07fc1f90ae8",
+  "websiteUrl": "https://tampered.example.com/",
+  "wcagVersion": "2.0",
+  "domSnapshot": "<html></html>",
+  "screenshotReferences": []
+}
+
+### Paste complianceReportId from the first response here.
+@reportId = 00000000-0000-0000-0000-000000000000
+
+### 3. Read the report: 200 (the second read comes from the cache).
+GET {{host}}/api/v1/compliance-reports/{{reportId}}
+
+### 4. Re-evaluate against WCAG 2.2: 200.
+POST {{host}}/api/v1/compliance-reports/{{reportId}}/re-evaluations
+Content-Type: application/json
+Idempotency-Key: 5b0f0a3e-6a0e-4e0b-9a53-6f4f0a1c0002
+
+{
+  "targetWcagVersion": "2.2",
+  "reason": "New company policy"
+}

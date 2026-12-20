@@ -8,11 +8,14 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.14" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15" PrivateAssets="all" />
+    <PackageReference Include="Scalar.AspNetCore" Version="3.6.0" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\AccessAudit.ComplianceAndAI.Application\AccessAudit.AuditAndCompliance.Application.csproj" />
     <ProjectReference Include="..\AccessAudit.ComplianceAndAI.Domain\AccessAudit.AuditAndCompliance.Domain.csproj" />
+    <ProjectReference Include="..\AccessAudit.AuditAndCompliance.Infrastructure\AccessAudit.AuditAndCompliance.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

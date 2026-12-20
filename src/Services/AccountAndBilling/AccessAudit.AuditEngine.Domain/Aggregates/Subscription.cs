@@ -1,17 +1,19 @@
 ﻿using AccessAudit.AccountAndBilling.Domain.Exceptions;
+using AccessAudit.AccountAndBilling.Domain.ValueObjects;
 
 namespace AccessAudit.AccountAndBilling.Domain.Aggregates;
 
 // Agregat odpowiadający żółtej karteczce "Subscription" z tablicy Event Storming
 public sealed class Subscription
 {
-    public Guid Id { get; }
+    public SubscriptionId Identity { get; }
+    public Guid Id => Identity.Value;
     public Guid UserId { get; }
     public bool IsActive { get; private set; }
 
     public Subscription(Guid userId)
     {
-        Id = Guid.NewGuid();
+        Identity = new SubscriptionId(Guid.NewGuid());
         UserId = userId;
         IsActive = false;
     }
@@ -31,4 +33,4 @@ public sealed class Subscription
 
         IsActive = true;
     }
-}   
+}

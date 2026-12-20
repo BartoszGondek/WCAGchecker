@@ -1,4 +1,4 @@
-using AccessAudit.ProjectManagement.Application.Services;
+using AccessAudit.ProjectManagement.Application;
 using AccessAudit.ProjectManagement.Infrastructure;
 using AccessAudit.ProjectManagement.Infrastructure.Persistence.Seeders;
 using AccessAudit.ProjectManagement.Presentation.Infrastructure;
@@ -9,8 +9,9 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<DomainExceptionHandler>();
+builder.Services.AddHealthChecks();
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddScoped<IProjectManagementService, ProjectManagementService>();
+builder.Services.AddApplication();
 
 var app = builder.Build();
 
@@ -23,12 +24,13 @@ if (app.Environment.IsDevelopment())
 
 app.UseExceptionHandler();
 app.UseAuthorization();
+app.MapHealthChecks("/health/live");
 app.MapControllers();
 app.MapGet("/", () => Results.Ok(new
 {
     service = "AccessAudit.ProjectManagement",
     status = "Running",
-    scope = "Lab 4: EF Core persistence, audit lifecycle and imported screen captures",
+    scope = "Lab 5: CQRS commands and queries over the Project aggregate",
     openApi = "/openapi/v1.json"
 }));
 
