@@ -7,6 +7,7 @@ Before modifying code, migrations, or contracts, read:
 - `docs/architecture/fitness-functions.md` (Lab 4 Architectural Fitness Functions `FF-01`..`FF-07` & versioning policy)
 - `docs/architecture/rest-and-error-catalog.md` (HTTP status codes, `errorCode`, idempotency protocol)
 - `docs/architecture/resilience-policies.md` (timeouts, retries, circuit breakers)
+- `docs/architecture/kafka-topology.md` (Lab 7 Kafka topics, partition keys, consumer groups, event contracts, `.dlq` rules)
 - `docs/contracts/openapi-audit-and-compliance.yaml` (Lab 4 Contract-First OpenAPI 3.1.0 specification)
 
 If any required artifact or prerequisite is missing, report it explicitly instead of inventing behavior.
@@ -30,6 +31,7 @@ If any required artifact or prerequisite is missing, report it explicitly instea
 | Layer and service guards | `docs/architecture/fitness-functions.md` |
 | HTTP status codes, `errorCode`, idempotency protocol | `docs/architecture/rest-and-error-catalog.md` |
 | Timeouts, retries, circuit breakers | `docs/architecture/resilience-policies.md` |
+| Kafka topics, partition keys, consumer groups, event contracts, `.dlq` | `docs/architecture/kafka-topology.md` |
 | Wire format of AuditAndCompliance | `docs/contracts/openapi-*.yaml` |
 
 Code must follow these files. When code and a document disagree, stop and report it; do not silently pick one.
@@ -92,6 +94,16 @@ Migrations (after `dotnet tool restore`): `dotnet ef migrations add <Name> -p <I
 | Same key, different request | `422 idempotency.payload_mismatch` |
 
 - Secrets live only in `.env` (ignored by git), user-secrets or environment variables.
+
+## Kafka & Event-Driven Messaging (Lab 7)
+
+Follow `docs/architecture/kafka-topology.md` as the single source of truth for topics, `group.id` names (`<system>-<consuming-context>-cg`), and event schemas:
+
+- **Partition Key & Producer durability:** Always set `Message.Key` to the owning aggregate ID (`ProjectId` for `projectmanagement.audit-events.v1` and `auditandcompliance.compliance-events.v1`; `SubscriptionId` for `accountandbilling.subscription-snapshots.v1`)—never `null` and never random `EventId`. Set `correlation-id` and `event-type` headers, `Acks = Acks.All`, and `EnableIdempotence = true`.
+- **Manual Commit after DB save (`At-Least-Once`):** Always set `EnableAutoCommit = false`, `EnableAutoOffsetStore = false`, and `PartitionAssignmentStrategy = PartitionAssignmentStrategy.CooperativeSticky`. Call `_consumer.Commit(result)` **only after** `SaveChangesAsync()` succeeds in the consumer's local SQL schema.
+- **Fresh DI scope per message:** Inside every consumer `BackgroundService`, inject `IServiceScopeFactory` and open a fresh `await using var scope = _scopeFactory.CreateAsyncScope();` for each message—never inject `DbContext` or scoped handlers directly into a singleton host.
+- **Poison Pill → `.dlq` vs Business Rejection → Event:** Dispatch messages by the `event-type` header (skip + commit valid unsubscribed lifecycle events on a shared aggregate topic). Route non-retriable deserialization/schema errors (`JsonException`, empty required IDs) with **0 retries** to `<topic>.dlq` (`Acks = Acks.All`) with unchanged raw `Value` and `x-original-*` / `x-exception-*` headers, calling `_consumer.Commit(result)` **only after** `.dlq` acknowledges the write. Never send business rejections (`UnsupportedWcagVersionException`, `EmptyDomException`) to `.dlq`; publish `ComplianceEvaluationFailedEvent` instead.
+- **Containment & Outbox:** Keep `Confluent.Kafka` and all producer/consumer classes `internal sealed` in `AccessAudit.<Service>.Infrastructure.Messaging` (`FF-01`, `FF-03`, `FF-04`). Duplicate event `record` definitions locally in each service's `Application.IntegrationEvents` (`FF-05`—no shared event assemblies). Once the Transactional Outbox (`OutboxMessages`) is introduced (Lab 8/11), CQRS handlers must never call `ProduceAsync` directly (direct calls are only for Lab 10 before replacing them with Outbox in Lab 11).
 
 ## Verification & Build Discipline
 
